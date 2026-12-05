@@ -6,6 +6,7 @@ import { Editor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import TaskList from "@tiptap/extension-task-list";
 import TaskItem from "@tiptap/extension-task-item";
+import { CustomImage } from "./ImageExtension";
 import EditorBubbleMenu from "./EditorBubbleMenu";
 
 vi.mock("next-intl", () => ({
@@ -303,5 +304,91 @@ describe("EditorBubbleMenu", () => {
     // Changing the text selection re-shows it
     editor?.commands.setTextSelection({ from: 1, to: 5 });
     expect(await screen.findByTestId("bubble-menu")).toBeInTheDocument();
+  });
+});
+
+describe("EditorBubbleMenu image actions", () => {
+  let imageEditor: Editor;
+
+  beforeEach(() => {
+    const HeadlessCustomImage = CustomImage.extend({
+      addNodeView() {
+        return null;
+      },
+    }).configure({ allowBase64: false, shareToken: "tok_bubble" });
+
+    imageEditor = new Editor({
+      element: document.createElement("div"),
+      extensions: [StarterKit, TaskList, TaskItem, HeadlessCustomImage],
+      content: {
+        type: "doc",
+        content: [
+          {
+            type: "image",
+            attrs: {
+              src: "/api/files/img_1",
+              alt: "Architecture",
+              width: 320,
+              attachmentId: "img_1",
+            },
+          },
+          {
+            type: "paragraph",
+            content: [{ type: "text", text: "Caption" }],
+          },
+        ],
+      },
+    });
+    editor = imageEditor;
+    imageEditor.commands.setNodeSelection(0);
+  });
+
+  afterEach(() => {
+    cleanup();
+    imageEditor.destroy();
+  });
+
+  it("renders only alignment controls instead of text formatting when an image is selected", () => {
+    render(<EditorBubbleMenu />);
+
+    expect(
+      screen.queryByRole("button", { name: "Editor.tooltips.bold" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Editor.media.alignLeft")).toBeInTheDocument();
+    expect(
+      screen.getByLabelText("Editor.media.alignCenter"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByLabelText("Editor.media.alignRight"),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Editor.media.alignFull")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Editor.media.editAlt" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Editor.media.resetSize" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Editor.media.downloadImage" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Editor.media.remove" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("updates image alignment from the bubble menu", () => {
+    render(<EditorBubbleMenu />);
+
+    fireEvent.click(screen.getByLabelText("Editor.media.alignCenter"));
+    expect(imageEditor.getAttributes("image").align).toBe("center");
+
+    fireEvent.click(screen.getByLabelText("Editor.media.alignRight"));
+    expect(imageEditor.getAttributes("image").align).toBe("right");
+
+    fireEvent.click(screen.getByLabelText("Editor.media.alignLeft"));
+    expect(imageEditor.getAttributes("image").align).toBe("left");
+
+    fireEvent.click(screen.getByLabelText("Editor.media.alignFull"));
+    expect(imageEditor.getAttributes("image").align).toBe("full");
   });
 });

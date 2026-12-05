@@ -141,8 +141,8 @@ describe("SlashCommandMenu", () => {
 });
 
 describe("slashCommandItems", () => {
-  it("has all 22 toolbar actions configured across 5 categories", () => {
-    expect(slashCommandItems).toHaveLength(22);
+  it("has all 23 toolbar actions configured across 5 categories", () => {
+    expect(slashCommandItems).toHaveLength(23);
     for (const item of slashCommandItems) {
       expect(item.id).toBeTruthy();
       expect(item.category).toBeTruthy();
@@ -174,6 +174,10 @@ describe("slashCommandItems", () => {
     ]);
     expect(filter("gras")).toEqual([expect.objectContaining({ id: "bold" })]);
     expect(filter("url")).toEqual([expect.objectContaining({ id: "link" })]);
+    expect(filter("fichier")).toEqual([
+      expect.objectContaining({ id: "file" }),
+    ]);
+    expect(filter("pdf")).toEqual([expect.objectContaining({ id: "file" })]);
     expect(filter("annuler")).toEqual([
       expect.objectContaining({ id: "undo" }),
     ]);

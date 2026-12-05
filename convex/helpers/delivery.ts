@@ -160,6 +160,20 @@ export async function writeCopy(
       ...(isPurchased ? { isPurchasedContent: true } : {}),
     });
     newIds.push(id);
+    const attLinks = await ctx.db
+      .query("noteAttachments")
+      .withIndex("by_noteId", q => q.eq("noteId", src._id))
+      .take(200);
+    if (attLinks.length > 0) {
+      const linkedAt = Date.now();
+      for (const link of attLinks) {
+        await ctx.db.insert("noteAttachments", {
+          noteId: id,
+          attachmentId: link.attachmentId,
+          createdAt: linkedAt,
+        });
+      }
+    }
     if (!isRoot && parentIdx !== null) {
       const list = childrenOf.get(parentIdx) ?? [];
       list.push(id);

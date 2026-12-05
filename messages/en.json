@@ -382,6 +382,7 @@
       "horizontalRule": "Horizontal Rule",
       "link": "Insert Link (Ctrl+K)",
       "image": "Insert Image",
+      "file": "Attach File",
       "aiAction": "AI actions"
     },
     "bubbleMenu": {
@@ -446,7 +447,9 @@
       "link": "Link",
       "linkDesc": "Insert a hyperlink.",
       "image": "Image",
-      "imageDesc": "Insert an image from URL.",
+      "imageDesc": "Upload an image.",
+      "file": "File",
+      "fileDesc": "Attach a PDF, document, or archive.",
       "horizontalRule": "Divider",
       "horizontalRuleDesc": "Visually separate sections.",
       "hardBreak": "Line Break",
@@ -463,13 +466,31 @@
       "linkText": "Link Text",
       "linkTextPlaceholder": "Optional text to display",
       "insertLink": "Insert Link",
-      "imageTitle": "Insert Image",
-      "imageDesc": "Enter the image URL and optional alt text",
-      "imageUrl": "Image URL",
-      "imageAlt": "Alt Text",
-      "imageAltPlaceholder": "Image description for accessibility",
-      "insertImage": "Insert Image",
       "cancel": "Cancel"
+    },
+    "media": {
+      "dropzoneClickOrDrag": "Click to upload or drag and drop",
+      "imageHint": "JPG, PNG, WebP, GIF, AVIF • Max 10 MB",
+      "fileHint": "PDF, TXT, MD, CSV, JSON, ZIP, DOCX, XLSX, PPTX • Max 25 MB",
+      "cancelUpload": "Cancel upload",
+      "uploading": "Uploading {filename}...",
+      "download": "Download file",
+      "open": "Open in new tab",
+      "remove": "Remove",
+      "alignLeft": "Align left",
+      "alignCenter": "Align center",
+      "alignRight": "Align right",
+      "alignFull": "Full width",
+      "errors": {
+        "UNSUPPORTED_TYPE": "This file type is not supported.",
+        "FILE_TOO_LARGE": "File is too large. Maximum size is {max}.",
+        "EMPTY_FILE": "Empty files cannot be uploaded.",
+        "BACKEND_NOT_READY": "File uploads are not enabled on the server yet.",
+        "UNAUTHENTICATED": "Please sign in to upload files.",
+        "FORBIDDEN": "You don't have permission to upload files to this note.",
+        "UPLOAD_FAILED": "Could not upload file. Please try again.",
+        "ABORTED": "Upload canceled."
+      }
     }
   },
   "Settings": {
