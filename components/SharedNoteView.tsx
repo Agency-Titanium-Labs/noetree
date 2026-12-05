@@ -7,13 +7,21 @@ import { useQuery } from "@tanstack/react-query";
 import { Content, Editor, EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Link from "@tiptap/extension-link";
-import Image from "@tiptap/extension-image";
 import TaskList from "@tiptap/extension-task-list";
 import TaskItem from "@tiptap/extension-task-item";
 import { CustomCodeBlockLowlight } from "./editor/CodeBlockExtension";
+import { CustomImage } from "./editor/ImageExtension";
+import { FileAttachment } from "./editor/FileAttachmentExtension";
+import { MediaUploadNode } from "./editor/MediaUploadExtension";
+import { MediaUploadExtension } from "@/lib/editor/mediaDropPaste";
+import {
+  getMediaErrorMessage,
+  type MediaUploadError,
+} from "@/lib/editor/mediaUpload";
 import { ConvexError } from "convex/values";
 import { Eye, Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { toast } from "sonner";
 import { useDebouncedCallback } from "use-debounce";
 
 import CommentsButton from "@/components/CommentsButton";
@@ -82,6 +90,7 @@ function SharedNoteBody({
   token,
 }: Readonly<{ data: SharedNoteData; token: string }>) {
   const t = useTranslations("SharedNote");
+  const tEditor = useTranslations("Editor");
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
   const [revoked, setRevoked] = useState(false);
   const [href, setHref] = useState("");
@@ -93,6 +102,15 @@ function SharedNoteBody({
 
   const editable = data.canEdit && !revoked;
 
+  const handleMediaError = (error: MediaUploadError) => {
+    const msg = getMediaErrorMessage(error, (code, values) =>
+      values
+        ? tEditor(`media.errors.${code}`, values)
+        : tEditor(`media.errors.${code}`),
+    );
+    if (msg) toast.error(msg);
+  };
+
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -100,7 +118,17 @@ function SharedNoteBody({
       }),
       CustomCodeBlockLowlight,
       Link,
-      Image,
+      CustomImage.configure({ shareToken: token }),
+      FileAttachment.configure({ shareToken: token }),
+      MediaUploadNode.configure({
+        getShareToken: () => token,
+        onError: handleMediaError,
+      }),
+      MediaUploadExtension.configure({
+        getShareToken: () => token,
+        uploadingLabel: filename => tEditor("media.uploading", { filename }),
+        onError: handleMediaError,
+      }),
       TaskList,
       TaskItem.configure({ nested: true }),
     ],

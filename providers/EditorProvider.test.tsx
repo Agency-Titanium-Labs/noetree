@@ -56,6 +56,18 @@ vi.mock("@tiptap/extension-placeholder", () => ({
 }));
 vi.mock("@tiptap/extension-link", () => ({ default: {} }));
 vi.mock("@tiptap/extension-image", () => ({ default: {} }));
+vi.mock("@/components/editor/ImageExtension", () => ({
+  CustomImage: { configure: () => ({}) },
+}));
+vi.mock("@/components/editor/FileAttachmentExtension", () => ({
+  FileAttachment: { configure: () => ({}) },
+}));
+vi.mock("@/components/editor/MediaUploadExtension", () => ({
+  MediaUploadNode: { configure: () => ({}) },
+}));
+vi.mock("@/lib/editor/mediaDropPaste", () => ({
+  MediaUploadExtension: { configure: () => ({}) },
+}));
 vi.mock("@tiptap/extension-task-list", () => ({ default: {} }));
 vi.mock("@tiptap/extension-task-item", () => ({
   default: { configure: () => ({}) },

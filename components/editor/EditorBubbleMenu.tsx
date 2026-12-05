@@ -50,6 +50,7 @@ import { api } from "@/convex/_generated/api";
 import { toast } from "sonner";
 import type { CommentTarget } from "@/components/CommentComposer";
 import { commentErrorMessage } from "@/components/CommentComposer";
+import ImageActionsMenu, { isImageNodeSelected } from "./ImageActionsMenu";
 
 interface EditorBubbleMenuProps {
   onOpenChat?: (mode?: "chat" | "tree") => void;
@@ -223,6 +224,8 @@ export default function EditorBubbleMenu({
     onOpenComments?.();
   };
 
+  const isImageSelected = isImageNodeSelected(editor);
+
   return (
     <BubbleMenu
       editor={editor}
@@ -234,8 +237,21 @@ export default function EditorBubbleMenu({
           !previewVersion &&
           !editor.state.selection.empty &&
           from !== to &&
-          !editor.isActive("image"),
+          !editor.isActive("fileAttachment") &&
+          !editor.isActive("mediaUpload"),
         );
+      }}
+      getReferencedVirtualElement={() => {
+        if (!isImageNodeSelected(editor)) return null;
+        const nodeDom = editor.view.nodeDOM(editor.state.selection.from);
+        if (!(nodeDom instanceof HTMLElement)) return null;
+        const target =
+          nodeDom.querySelector<HTMLElement>("[data-resize-wrapper]") ??
+          nodeDom;
+        return {
+          getBoundingClientRect: () => target.getBoundingClientRect(),
+          getClientRects: () => [target.getBoundingClientRect()],
+        };
       }}
       options={{
         placement: "top",
@@ -248,335 +264,357 @@ export default function EditorBubbleMenu({
         data-testid="bubble-menu"
         className="flex items-center gap-1 rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
       >
-        {onOpenChat && (
-          <Button
-            type="button"
-            size="sm"
-            onPointerDown={e => e.preventDefault()}
-            onMouseDown={e => e.preventDefault()}
-            onClick={() => {
-              setIsDismissed(true);
-              onOpenChat();
-            }}
-            aria-label={t("bubbleMenu.aiAsk")}
-          >
-            <Sparkles />
-            <span className="hidden sm:inline">{t("bubbleMenu.aiAsk")}</span>
-          </Button>
-        )}
-
-        {commentsTarget && canComment ? (
-          <Popover
-            modal={false}
-            open={commentOpen}
-            onOpenChange={handleOpenCommentPopover}
-          >
-            <PopoverTrigger asChild>
+        {isImageSelected ? (
+          <ImageActionsMenu editor={editor} variant="bubble" />
+        ) : (
+          <>
+            {onOpenChat && (
               <Button
                 type="button"
-                variant={commentOpen ? "secondary" : "ghost"}
-                size="icon"
+                size="sm"
+                onPointerDown={e => e.preventDefault()}
                 onMouseDown={e => e.preventDefault()}
+                onClick={() => {
+                  setIsDismissed(true);
+                  onOpenChat();
+                }}
+                aria-label={t("bubbleMenu.aiAsk")}
+              >
+                <Sparkles />
+                <span className="hidden sm:inline">
+                  {t("bubbleMenu.aiAsk")}
+                </span>
+              </Button>
+            )}
+
+            {commentsTarget && canComment ? (
+              <Popover
+                modal={false}
+                open={commentOpen}
+                onOpenChange={handleOpenCommentPopover}
+              >
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant={commentOpen ? "secondary" : "ghost"}
+                    size="icon"
+                    onMouseDown={e => e.preventDefault()}
+                    aria-label={t("bubbleMenu.comment")}
+                  >
+                    <MessageSquarePlus />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent
+                  className="w-80"
+                  align="start"
+                  onCloseAutoFocus={e => e.preventDefault()}
+                >
+                  <form
+                    onSubmit={handleCreateComment}
+                    onKeyDown={e => {
+                      if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                        e.preventDefault();
+                        e.currentTarget.requestSubmit();
+                      }
+                    }}
+                  >
+                    <FieldGroup className="gap-4">
+                      {commentQuote && (
+                        <Quote variant="amber" size="sm">
+                          <QuoteContent className="line-clamp-2">
+                            &ldquo;{commentQuote}&rdquo;
+                          </QuoteContent>
+                        </Quote>
+                      )}
+                      <Textarea
+                        value={commentBody}
+                        onChange={e => setCommentBody(e.target.value)}
+                        placeholder={t("bubbleMenu.commentPlaceholder")}
+                        rows={2}
+                        autoFocus
+                      />
+                      <Field orientation="horizontal" className="justify-end">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setCommentOpen(false)}
+                        >
+                          {t("bubbleMenu.cancel")}
+                        </Button>
+                        <Button
+                          type="submit"
+                          size="sm"
+                          disabled={!commentBody.trim() || isSubmittingComment}
+                        >
+                          {t("bubbleMenu.commentPost")}
+                        </Button>
+                      </Field>
+                    </FieldGroup>
+                  </form>
+                </PopoverContent>
+              </Popover>
+            ) : onOpenComments ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onPointerDown={e => e.preventDefault()}
+                onMouseDown={e => e.preventDefault()}
+                onClick={handleOpenComment}
                 aria-label={t("bubbleMenu.comment")}
               >
                 <MessageSquarePlus />
               </Button>
-            </PopoverTrigger>
-            <PopoverContent
-              className="w-80"
-              align="start"
-              onCloseAutoFocus={e => e.preventDefault()}
+            ) : null}
+
+            <DropdownMenu
+              modal={false}
+              open={headingsOpen}
+              onOpenChange={setHeadingsOpen}
             >
-              <form
-                onSubmit={handleCreateComment}
-                onKeyDown={e => {
-                  if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
-                    e.preventDefault();
-                    e.currentTarget.requestSubmit();
-                  }
-                }}
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant={activeHeading ? "secondary" : "ghost"}
+                  size="sm"
+                  onMouseDown={e => e.preventDefault()}
+                  aria-label={t("tooltips.headings")}
+                >
+                  {activeHeading === 1 && <Heading1 />}
+                  {activeHeading === 2 && <Heading2 />}
+                  {activeHeading === 3 && <Heading3 />}
+                  {!activeHeading && <Heading />}
+                  <ChevronDown className="opacity-60" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="start"
+                onCloseAutoFocus={e => e.preventDefault()}
               >
-                <FieldGroup className="gap-4">
-                  {commentQuote && (
-                    <Quote variant="amber" size="sm">
-                      <QuoteContent className="line-clamp-2">
-                        &ldquo;{commentQuote}&rdquo;
-                      </QuoteContent>
-                    </Quote>
-                  )}
-                  <Textarea
-                    value={commentBody}
-                    onChange={e => setCommentBody(e.target.value)}
-                    placeholder={t("bubbleMenu.commentPlaceholder")}
-                    rows={2}
-                    autoFocus
-                  />
-                  <Field orientation="horizontal" className="justify-end">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setCommentOpen(false)}
-                    >
-                      {t("bubbleMenu.cancel")}
-                    </Button>
+                <DropdownMenuItem
+                  onMouseDown={e => e.preventDefault()}
+                  onSelect={() => editor.chain().focus().setParagraph().run()}
+                  className={isParagraphActive ? "bg-accent font-medium" : ""}
+                >
+                  <Pilcrow />
+                  <span>{t("tooltips.paragraph")}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onMouseDown={e => e.preventDefault()}
+                  onSelect={() =>
+                    editor.chain().focus().toggleHeading({ level: 1 }).run()
+                  }
+                  className={activeHeading === 1 ? "bg-accent font-medium" : ""}
+                >
+                  <Heading1 />
+                  <span>{t("tooltips.heading-1")}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onMouseDown={e => e.preventDefault()}
+                  onSelect={() =>
+                    editor.chain().focus().toggleHeading({ level: 2 }).run()
+                  }
+                  className={activeHeading === 2 ? "bg-accent font-medium" : ""}
+                >
+                  <Heading2 />
+                  <span>{t("tooltips.heading-2")}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onMouseDown={e => e.preventDefault()}
+                  onSelect={() =>
+                    editor.chain().focus().toggleHeading({ level: 3 }).run()
+                  }
+                  className={activeHeading === 3 ? "bg-accent font-medium" : ""}
+                >
+                  <Heading3 />
+                  <span>{t("tooltips.heading-3")}</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            <ToggleGroup
+              type="multiple"
+              size="sm"
+              value={[
+                editor.isActive("bold") ? "bold" : "",
+                editor.isActive("italic") ? "italic" : "",
+                editor.isActive("strike") ? "strike" : "",
+                editor.isActive("code") ? "code" : "",
+              ].filter(Boolean)}
+            >
+              <ToggleGroupItem
+                value="bold"
+                aria-label={t("tooltips.bold")}
+                onPointerDown={e => e.preventDefault()}
+                onMouseDown={e => e.preventDefault()}
+                onClick={() => editor.chain().focus().toggleBold().run()}
+              >
+                <Bold />
+              </ToggleGroupItem>
+              <ToggleGroupItem
+                value="italic"
+                aria-label={t("tooltips.italic")}
+                onPointerDown={e => e.preventDefault()}
+                onMouseDown={e => e.preventDefault()}
+                onClick={() => editor.chain().focus().toggleItalic().run()}
+              >
+                <Italic />
+              </ToggleGroupItem>
+              <ToggleGroupItem
+                value="strike"
+                aria-label={t("tooltips.strike")}
+                onPointerDown={e => e.preventDefault()}
+                onMouseDown={e => e.preventDefault()}
+                onClick={() => editor.chain().focus().toggleStrike().run()}
+              >
+                <Strikethrough />
+              </ToggleGroupItem>
+              <ToggleGroupItem
+                value="code"
+                aria-label={t("tooltips.code")}
+                onPointerDown={e => e.preventDefault()}
+                onMouseDown={e => e.preventDefault()}
+                onClick={() => editor.chain().focus().toggleCode().run()}
+              >
+                <Code />
+              </ToggleGroupItem>
+            </ToggleGroup>
+
+            <Popover
+              modal={false}
+              open={linkOpen}
+              onOpenChange={open => {
+                setLinkOpen(open);
+                if (open) {
+                  setLinkUrl(
+                    (editor.getAttributes("link").href as string) || "",
+                  );
+                }
+              }}
+            >
+              <PopoverTrigger asChild>
+                <Button
+                  type="button"
+                  variant={editor.isActive("link") ? "secondary" : "ghost"}
+                  size="icon"
+                  onMouseDown={e => e.preventDefault()}
+                  aria-label={t("tooltips.link")}
+                >
+                  <LinkIcon />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent
+                className="p-2"
+                align="start"
+                onCloseAutoFocus={e => e.preventDefault()}
+              >
+                <form onSubmit={handleApplyLink}>
+                  <ButtonGroup className="w-full">
+                    <Input
+                      type="url"
+                      value={linkUrl}
+                      onChange={e => setLinkUrl(e.target.value)}
+                      placeholder={t("bubbleMenu.linkPlaceholder")}
+                      className="text-xs"
+                      autoFocus
+                    />
                     <Button
                       type="submit"
-                      size="sm"
-                      disabled={!commentBody.trim() || isSubmittingComment}
+                      size="icon"
+                      variant="outline"
+                      aria-label={t("bubbleMenu.applyLink")}
                     >
-                      {t("bubbleMenu.commentPost")}
+                      <Check />
                     </Button>
-                  </Field>
-                </FieldGroup>
-              </form>
-            </PopoverContent>
-          </Popover>
-        ) : onOpenComments ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onPointerDown={e => e.preventDefault()}
-            onMouseDown={e => e.preventDefault()}
-            onClick={handleOpenComment}
-            aria-label={t("bubbleMenu.comment")}
-          >
-            <MessageSquarePlus />
-          </Button>
-        ) : null}
+                    {editor.isActive("link") && (
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="destructive"
+                        onClick={handleRemoveLink}
+                        aria-label={t("bubbleMenu.removeLink")}
+                      >
+                        <Unlink />
+                      </Button>
+                    )}
+                  </ButtonGroup>
+                </form>
+              </PopoverContent>
+            </Popover>
 
-        <DropdownMenu
-          modal={false}
-          open={headingsOpen}
-          onOpenChange={setHeadingsOpen}
-        >
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant={activeHeading ? "secondary" : "ghost"}
-              size="sm"
-              onMouseDown={e => e.preventDefault()}
-              aria-label={t("tooltips.headings")}
+            <DropdownMenu
+              modal={false}
+              open={moreOpen}
+              onOpenChange={setMoreOpen}
             >
-              {activeHeading === 1 && <Heading1 />}
-              {activeHeading === 2 && <Heading2 />}
-              {activeHeading === 3 && <Heading3 />}
-              {!activeHeading && <Heading />}
-              <ChevronDown className="opacity-60" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            align="start"
-            onCloseAutoFocus={e => e.preventDefault()}
-          >
-            <DropdownMenuItem
-              onMouseDown={e => e.preventDefault()}
-              onSelect={() => editor.chain().focus().setParagraph().run()}
-              className={isParagraphActive ? "bg-accent font-medium" : ""}
-            >
-              <Pilcrow />
-              <span>{t("tooltips.paragraph")}</span>
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onMouseDown={e => e.preventDefault()}
-              onSelect={() =>
-                editor.chain().focus().toggleHeading({ level: 1 }).run()
-              }
-              className={activeHeading === 1 ? "bg-accent font-medium" : ""}
-            >
-              <Heading1 />
-              <span>{t("tooltips.heading-1")}</span>
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onMouseDown={e => e.preventDefault()}
-              onSelect={() =>
-                editor.chain().focus().toggleHeading({ level: 2 }).run()
-              }
-              className={activeHeading === 2 ? "bg-accent font-medium" : ""}
-            >
-              <Heading2 />
-              <span>{t("tooltips.heading-2")}</span>
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onMouseDown={e => e.preventDefault()}
-              onSelect={() =>
-                editor.chain().focus().toggleHeading({ level: 3 }).run()
-              }
-              className={activeHeading === 3 ? "bg-accent font-medium" : ""}
-            >
-              <Heading3 />
-              <span>{t("tooltips.heading-3")}</span>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-
-        <ToggleGroup
-          type="multiple"
-          size="sm"
-          value={[
-            editor.isActive("bold") ? "bold" : "",
-            editor.isActive("italic") ? "italic" : "",
-            editor.isActive("strike") ? "strike" : "",
-            editor.isActive("code") ? "code" : "",
-          ].filter(Boolean)}
-        >
-          <ToggleGroupItem
-            value="bold"
-            aria-label={t("tooltips.bold")}
-            onPointerDown={e => e.preventDefault()}
-            onMouseDown={e => e.preventDefault()}
-            onClick={() => editor.chain().focus().toggleBold().run()}
-          >
-            <Bold />
-          </ToggleGroupItem>
-          <ToggleGroupItem
-            value="italic"
-            aria-label={t("tooltips.italic")}
-            onPointerDown={e => e.preventDefault()}
-            onMouseDown={e => e.preventDefault()}
-            onClick={() => editor.chain().focus().toggleItalic().run()}
-          >
-            <Italic />
-          </ToggleGroupItem>
-          <ToggleGroupItem
-            value="strike"
-            aria-label={t("tooltips.strike")}
-            onPointerDown={e => e.preventDefault()}
-            onMouseDown={e => e.preventDefault()}
-            onClick={() => editor.chain().focus().toggleStrike().run()}
-          >
-            <Strikethrough />
-          </ToggleGroupItem>
-          <ToggleGroupItem
-            value="code"
-            aria-label={t("tooltips.code")}
-            onPointerDown={e => e.preventDefault()}
-            onMouseDown={e => e.preventDefault()}
-            onClick={() => editor.chain().focus().toggleCode().run()}
-          >
-            <Code />
-          </ToggleGroupItem>
-        </ToggleGroup>
-
-        <Popover
-          modal={false}
-          open={linkOpen}
-          onOpenChange={open => {
-            setLinkOpen(open);
-            if (open) {
-              setLinkUrl((editor.getAttributes("link").href as string) || "");
-            }
-          }}
-        >
-          <PopoverTrigger asChild>
-            <Button
-              type="button"
-              variant={editor.isActive("link") ? "secondary" : "ghost"}
-              size="icon"
-              onMouseDown={e => e.preventDefault()}
-              aria-label={t("tooltips.link")}
-            >
-              <LinkIcon />
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent
-            className="p-2"
-            align="start"
-            onCloseAutoFocus={e => e.preventDefault()}
-          >
-            <form onSubmit={handleApplyLink}>
-              <ButtonGroup className="w-full">
-                <Input
-                  type="url"
-                  value={linkUrl}
-                  onChange={e => setLinkUrl(e.target.value)}
-                  placeholder={t("bubbleMenu.linkPlaceholder")}
-                  className="text-xs"
-                  autoFocus
-                />
+              <DropdownMenuTrigger asChild>
                 <Button
-                  type="submit"
+                  type="button"
+                  variant={isMoreActive ? "secondary" : "ghost"}
                   size="icon"
-                  variant="outline"
-                  aria-label={t("bubbleMenu.applyLink")}
+                  onMouseDown={e => e.preventDefault()}
+                  aria-label={t("bubbleMenu.more")}
                 >
-                  <Check />
+                  <MoreHorizontal />
                 </Button>
-                {editor.isActive("link") && (
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="destructive"
-                    onClick={handleRemoveLink}
-                    aria-label={t("bubbleMenu.removeLink")}
-                  >
-                    <Unlink />
-                  </Button>
-                )}
-              </ButtonGroup>
-            </form>
-          </PopoverContent>
-        </Popover>
-
-        <DropdownMenu modal={false} open={moreOpen} onOpenChange={setMoreOpen}>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant={isMoreActive ? "secondary" : "ghost"}
-              size="icon"
-              onMouseDown={e => e.preventDefault()}
-              aria-label={t("bubbleMenu.more")}
-            >
-              <MoreHorizontal />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            align="end"
-            onCloseAutoFocus={e => e.preventDefault()}
-          >
-            <DropdownMenuItem
-              onMouseDown={e => e.preventDefault()}
-              onSelect={() => editor.chain().focus().toggleBulletList().run()}
-              className={isBulletActive ? "bg-accent font-medium" : ""}
-            >
-              <List />
-              <span>{t("tooltips.bulletList")}</span>
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onMouseDown={e => e.preventDefault()}
-              onSelect={() => editor.chain().focus().toggleOrderedList().run()}
-              className={isOrderedActive ? "bg-accent font-medium" : ""}
-            >
-              <ListOrdered />
-              <span>{t("tooltips.orderedList")}</span>
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onMouseDown={e => e.preventDefault()}
-              onSelect={() => editor.chain().focus().toggleTaskList().run()}
-              className={isTaskActive ? "bg-accent font-medium" : ""}
-            >
-              <ListTodo />
-              <span>{t("tooltips.taskList")}</span>
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onMouseDown={e => e.preventDefault()}
-              onSelect={() => editor.chain().focus().toggleBlockquote().run()}
-              className={isQuoteActive ? "bg-accent font-medium" : ""}
-            >
-              <QuoteIcon />
-              <span>{t("tooltips.blockquote")}</span>
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onMouseDown={e => e.preventDefault()}
-              onSelect={() => editor.chain().focus().toggleCodeBlock().run()}
-              className={isCodeBlockActive ? "bg-accent font-medium" : ""}
-            >
-              <TerminalSquare />
-              <span>{t("tooltips.codeBlock")}</span>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="end"
+                onCloseAutoFocus={e => e.preventDefault()}
+              >
+                <DropdownMenuItem
+                  onMouseDown={e => e.preventDefault()}
+                  onSelect={() =>
+                    editor.chain().focus().toggleBulletList().run()
+                  }
+                  className={isBulletActive ? "bg-accent font-medium" : ""}
+                >
+                  <List />
+                  <span>{t("tooltips.bulletList")}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onMouseDown={e => e.preventDefault()}
+                  onSelect={() =>
+                    editor.chain().focus().toggleOrderedList().run()
+                  }
+                  className={isOrderedActive ? "bg-accent font-medium" : ""}
+                >
+                  <ListOrdered />
+                  <span>{t("tooltips.orderedList")}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onMouseDown={e => e.preventDefault()}
+                  onSelect={() => editor.chain().focus().toggleTaskList().run()}
+                  className={isTaskActive ? "bg-accent font-medium" : ""}
+                >
+                  <ListTodo />
+                  <span>{t("tooltips.taskList")}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onMouseDown={e => e.preventDefault()}
+                  onSelect={() =>
+                    editor.chain().focus().toggleBlockquote().run()
+                  }
+                  className={isQuoteActive ? "bg-accent font-medium" : ""}
+                >
+                  <QuoteIcon />
+                  <span>{t("tooltips.blockquote")}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onMouseDown={e => e.preventDefault()}
+                  onSelect={() =>
+                    editor.chain().focus().toggleCodeBlock().run()
+                  }
+                  className={isCodeBlockActive ? "bg-accent font-medium" : ""}
+                >
+                  <TerminalSquare />
+                  <span>{t("tooltips.codeBlock")}</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </>
+        )}
       </div>
     </BubbleMenu>
   );

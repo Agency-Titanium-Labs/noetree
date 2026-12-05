@@ -20,4 +20,12 @@ crons.interval(
   {},
 );
 
+// Clean up abandoned pending media uploads older than 2 hours.
+crons.interval(
+  "sweep stale pending uploads",
+  { minutes: 60 },
+  internal.attachments.sweepStalePendingUploads,
+  {},
+);
+
 export default crons;

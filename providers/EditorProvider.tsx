@@ -2,11 +2,19 @@ import { Editor, JSONContent } from "@tiptap/core";
 import { Content, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
-import Image from "@tiptap/extension-image";
 import TaskList from "@tiptap/extension-task-list";
 import TaskItem from "@tiptap/extension-task-item";
 import { CustomCodeBlockLowlight } from "@/components/editor/CodeBlockExtension";
+import { CustomImage } from "@/components/editor/ImageExtension";
+import { FileAttachment } from "@/components/editor/FileAttachmentExtension";
+import { MediaUploadNode } from "@/components/editor/MediaUploadExtension";
+import { MediaUploadExtension } from "@/lib/editor/mediaDropPaste";
+import {
+  getMediaErrorMessage,
+  MediaUploadError,
+} from "@/lib/editor/mediaUpload";
 import { CommentHighlighter } from "@/lib/editor/commentHighlighter";
+import { toast } from "sonner";
 import {
   createContext,
   ReactNode,
@@ -148,6 +156,18 @@ export function EditorProvider({ children }: Readonly<EditorProviderProps>) {
   const { selectedNote, onUpdateNoteContent, rootNoteId, tree, onSelectNote } =
     useTreeContext();
   const treeRoomId = rootNoteId ?? selectedNote?._id ?? "";
+  const selectedNoteIdRef = useRef<string | undefined>(selectedNote?._id);
+  selectedNoteIdRef.current = selectedNote?._id;
+
+  const handleMediaError = useCallback(
+    (error: MediaUploadError) => {
+      const msg = getMediaErrorMessage(error, (code, values) =>
+        values ? t(`media.errors.${code}`, values) : t(`media.errors.${code}`),
+      );
+      if (msg) toast.error(msg);
+    },
+    [t],
+  );
 
   const [saveStatus, setSaveStatus] = useState<saveStatusType>("idle");
   const lastNoteIdRef = useRef<string | undefined>(undefined);
@@ -385,7 +405,17 @@ export function EditorProvider({ children }: Readonly<EditorProviderProps>) {
         Placeholder.configure({
           placeholder: t("placeholder"),
         }),
-        Image,
+        CustomImage,
+        FileAttachment,
+        MediaUploadNode.configure({
+          getNoteId: () => selectedNoteIdRef.current,
+          onError: handleMediaError,
+        }),
+        MediaUploadExtension.configure({
+          getNoteId: () => selectedNoteIdRef.current,
+          onError: handleMediaError,
+          uploadingLabel: filename => t("media.uploading", { filename }),
+        }),
         TaskList,
         TaskItem.configure({
           nested: true,
@@ -446,6 +476,7 @@ export function EditorProvider({ children }: Readonly<EditorProviderProps>) {
       sync.initialContent,
       t,
       handleUserTyping,
+      handleMediaError,
     ],
   );
   editorRef.current = editor;

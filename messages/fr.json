@@ -379,6 +379,7 @@
       "horizontalRule": "Règle horizontale",
       "link": "Insérer un lien (Ctrl+K)",
       "image": "Insérer une image",
+      "file": "Joindre un fichier",
       "aiAction": "Actions IA"
     },
     "bubbleMenu": {
@@ -443,7 +444,9 @@
       "link": "Lien",
       "linkDesc": "Insérer un lien hypertexte.",
       "image": "Image",
-      "imageDesc": "Insérer une image à partir d'une URL.",
+      "imageDesc": "Téléverser une image.",
+      "file": "Fichier",
+      "fileDesc": "Joindre un PDF, document ou une archive.",
       "horizontalRule": "Séparateur",
       "horizontalRuleDesc": "Séparer visuellement deux sections.",
       "hardBreak": "Saut de ligne",
@@ -460,13 +463,31 @@
       "linkText": "Texte du lien",
       "linkTextPlaceholder": "Texte facultatif à afficher",
       "insertLink": "Insérer le lien",
-      "imageTitle": "Insérer une image",
-      "imageDesc": "Saisissez l'URL de l'image et le texte alternatif facultatif",
-      "imageUrl": "URL de l'image",
-      "imageAlt": "Texte alternatif",
-      "imageAltPlaceholder": "Description de l'image pour l'accessibilité",
-      "insertImage": "Insérer l'image",
       "cancel": "Annuler"
+    },
+    "media": {
+      "dropzoneClickOrDrag": "Cliquez pour téléverser ou glissez-déposez",
+      "imageHint": "JPG, PNG, WebP, GIF, AVIF • Max 10 Mo",
+      "fileHint": "PDF, TXT, MD, CSV, JSON, ZIP, DOCX, XLSX, PPTX • Max 25 Mo",
+      "cancelUpload": "Annuler l'envoi",
+      "uploading": "Envoi de {filename}...",
+      "download": "Télécharger le fichier",
+      "open": "Ouvrir dans un nouvel onglet",
+      "remove": "Supprimer",
+      "alignLeft": "Aligner à gauche",
+      "alignCenter": "Centrer",
+      "alignRight": "Aligner à droite",
+      "alignFull": "Pleine largeur",
+      "errors": {
+        "UNSUPPORTED_TYPE": "Ce type de fichier n'est pas pris en charge.",
+        "FILE_TOO_LARGE": "Le fichier est trop volumineux. Taille maximale : {max}.",
+        "EMPTY_FILE": "Les fichiers vides ne peuvent pas être envoyés.",
+        "BACKEND_NOT_READY": "L'envoi de fichiers n'est pas encore activé sur le serveur.",
+        "UNAUTHENTICATED": "Connectez-vous pour envoyer des fichiers.",
+        "FORBIDDEN": "Vous n'avez pas la permission d'ajouter des fichiers à cette note.",
+        "UPLOAD_FAILED": "Impossible d'envoyer le fichier. Réessayez.",
+        "ABORTED": "Envoi annulé."
+      }
     }
   },
   "Settings": {
