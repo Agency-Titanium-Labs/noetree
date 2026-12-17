@@ -483,4 +483,90 @@ describe("leaving preview does not autosave (GAP-1)", () => {
       expect(ctx.isFocusMode).toBe(false);
     });
   });
+
+  describe("hovered collaborator", () => {
+    beforeEach(() => {
+      setNote();
+      h.presenceList = [];
+    });
+    afterEach(() => {
+      cleanup();
+      h.presenceList = [];
+      vi.clearAllMocks();
+    });
+
+    it("keeps hoveredCollaborator active while online and clears it permanently when user leaves or goes offline", () => {
+      h.presenceList = [
+        {
+          userId: "user_2",
+          name: "Jane Doe",
+          online: true,
+          data: { activeNoteId: "n1" },
+        },
+      ];
+      const { rerender } = mount();
+
+      act(() => {
+        ctx.setHoveredCollaborator({
+          userId: "user_2",
+          activeNoteId: "n1",
+          color: "#0284c7",
+        });
+      });
+      expect(ctx.hoveredCollaborator).toEqual({
+        userId: "user_2",
+        activeNoteId: "n1",
+        color: "#0284c7",
+      });
+
+      // User goes offline
+      h.presenceList = [
+        {
+          userId: "user_2",
+          name: "Jane Doe",
+          online: false,
+          data: { activeNoteId: "n1" },
+        },
+      ];
+      rerender(ui());
+      expect(ctx.hoveredCollaborator).toBeNull();
+
+      // User reconnects later — highlight must not reappear automatically
+      h.presenceList = [
+        {
+          userId: "user_2",
+          name: "Jane Doe",
+          online: true,
+          data: { activeNoteId: "n1" },
+        },
+      ];
+      rerender(ui());
+      expect(ctx.hoveredCollaborator).toBeNull();
+    });
+
+    it("clears hoveredCollaborator when the user disappears from presenceList", () => {
+      h.presenceList = [
+        {
+          userId: "user_2",
+          name: "Jane Doe",
+          online: true,
+          data: { activeNoteId: "n1" },
+        },
+      ];
+      const { rerender } = mount();
+
+      act(() => {
+        ctx.setHoveredCollaborator({
+          userId: "user_2",
+          activeNoteId: "n1",
+          color: "#0284c7",
+        });
+      });
+      expect(ctx.hoveredCollaborator).not.toBeNull();
+
+      h.presenceList = [];
+      rerender(ui());
+      expect(ctx.hoveredCollaborator).toBeNull();
+    });
+  });
 });

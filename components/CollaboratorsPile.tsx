@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { useEditorContext } from "@/providers/EditorProvider";
 import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
@@ -91,9 +92,33 @@ export default function CollaboratorsPile({
     }
     return true;
   });
+  const hoveredUserIdRef = useRef<string | null>(null);
   const uniqueUsers = Array.from(
     new Map(otherOnlineUsers.map(p => [p.userId, p])).values(),
   );
+  const uniqueUserIdsKey = uniqueUsers.map(u => u.userId).join("\0");
+
+  // Clear hover highlight if the hovered collaborator leaves or switches notes
+  // while their avatar/menu item unmounts (no mouseleave fires).
+  useEffect(() => {
+    if (!hoveredUserIdRef.current) return;
+    const presentIds = new Set(
+      uniqueUserIdsKey ? uniqueUserIdsKey.split("\0") : [],
+    );
+    if (!presentIds.has(hoveredUserIdRef.current)) {
+      hoveredUserIdRef.current = null;
+      setHoveredCollaborator(null);
+    }
+  }, [uniqueUserIdsKey, setHoveredCollaborator]);
+
+  useEffect(() => {
+    return () => {
+      if (hoveredUserIdRef.current) {
+        hoveredUserIdRef.current = null;
+        setHoveredCollaborator(null);
+      }
+    };
+  }, [setHoveredCollaborator]);
 
   if (uniqueUsers.length === 0) {
     return null;
@@ -145,6 +170,7 @@ export default function CollaboratorsPile({
                       const activeId =
                         userActiveNoteId ?? (noteId as Id<"notes"> | undefined);
                       if (activeId) {
+                        hoveredUserIdRef.current = p.userId;
                         setHoveredCollaborator({
                           userId: p.userId,
                           activeNoteId: activeId,
@@ -153,7 +179,10 @@ export default function CollaboratorsPile({
                       }
                     }}
                     onMouseLeave={() => {
-                      setHoveredCollaborator(null);
+                      if (hoveredUserIdRef.current === p.userId) {
+                        hoveredUserIdRef.current = null;
+                        setHoveredCollaborator(null);
+                      }
                     }}
                     onClick={e => {
                       e.stopPropagation();
@@ -203,7 +232,20 @@ export default function CollaboratorsPile({
           })}
 
           {remainingCount > 0 && (
-            <DropdownMenu>
+            <DropdownMenu
+              onOpenChange={open => {
+                if (
+                  !open &&
+                  hoveredUserIdRef.current &&
+                  remainingUsers.some(
+                    u => u.userId === hoveredUserIdRef.current,
+                  )
+                ) {
+                  hoveredUserIdRef.current = null;
+                  setHoveredCollaborator(null);
+                }
+              }}
+            >
               <DropdownMenuTrigger asChild>
                 <AvatarGroupCount
                   role="button"
@@ -252,6 +294,7 @@ export default function CollaboratorsPile({
                         className="flex items-center justify-between gap-2 cursor-pointer"
                         onMouseEnter={() => {
                           if (userActiveNoteId) {
+                            hoveredUserIdRef.current = p.userId;
                             setHoveredCollaborator({
                               userId: p.userId,
                               activeNoteId: userActiveNoteId,
@@ -260,7 +303,10 @@ export default function CollaboratorsPile({
                           }
                         }}
                         onMouseLeave={() => {
-                          setHoveredCollaborator(null);
+                          if (hoveredUserIdRef.current === p.userId) {
+                            hoveredUserIdRef.current = null;
+                            setHoveredCollaborator(null);
+                          }
                         }}
                         onClick={() => {
                           if (isFollowed) {

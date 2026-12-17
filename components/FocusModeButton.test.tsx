@@ -77,6 +77,8 @@ describe("FocusModeButton", () => {
     const { unmount } = render(<FocusModeButton />);
     fireEvent.click(screen.getByRole("button", { name: "Mode Focus" }));
     expect(mockSidebar.setOpen).toHaveBeenCalledWith(false);
+    mockSidebar.open = false;
+    mockSidebar.setOpen.mockClear();
     unmount();
 
     // Now exiting focus mode
@@ -86,6 +88,25 @@ describe("FocusModeButton", () => {
       screen.getByRole("button", { name: "Quitter le mode Focus" }),
     );
 
+    expect(mockSidebar.setOpen).toHaveBeenCalledWith(true);
+    expect(mockContext.toggleFocusMode).toHaveBeenCalled();
+  });
+
+  it("keeps sidebar closed on exiting focus mode if it was already closed", () => {
+    mockContext.isFocusMode = false;
+    mockSidebar.open = false;
+    const { unmount } = render(<FocusModeButton />);
+    fireEvent.click(screen.getByRole("button", { name: "Mode Focus" }));
+    expect(mockSidebar.setOpen).not.toHaveBeenCalled();
+    unmount();
+
+    mockContext.isFocusMode = true;
+    render(<FocusModeButton />);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Quitter le mode Focus" }),
+    );
+
+    expect(mockSidebar.setOpen).not.toHaveBeenCalled();
     expect(mockContext.toggleFocusMode).toHaveBeenCalled();
   });
 });

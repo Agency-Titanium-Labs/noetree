@@ -899,6 +899,31 @@ export function EditorProvider({ children }: Readonly<EditorProviderProps>) {
     }
   }, [followedUserId, followedUser]);
 
+  const activeHoveredCollaborator = useMemo<HoveredCollaborator | null>(() => {
+    if (!hoveredCollaborator) return null;
+    const onlineUser = (treePresenceList ?? []).find(
+      p => p.userId === hoveredCollaborator.userId && p.online,
+    );
+    if (!onlineUser) return null;
+    const liveActiveNoteId =
+      onlineUser.data &&
+      typeof onlineUser.data === "object" &&
+      "activeNoteId" in (onlineUser.data as Record<string, unknown>)
+        ? (onlineUser.data as { activeNoteId?: string }).activeNoteId
+        : undefined;
+    return {
+      ...hoveredCollaborator,
+      activeNoteId: liveActiveNoteId ?? hoveredCollaborator.activeNoteId,
+    };
+  }, [hoveredCollaborator, treePresenceList]);
+
+  // Clear hovered collaborator state once they leave or go offline
+  useEffect(() => {
+    if (hoveredCollaborator && !activeHoveredCollaborator) {
+      setHoveredCollaborator(null);
+    }
+  }, [hoveredCollaborator, activeHoveredCollaborator]);
+
   // Follow note navigation across the tree
   useEffect(() => {
     if (!followedCollaborator?.activeNoteId || !tree) return;
@@ -996,7 +1021,7 @@ export function EditorProvider({ children }: Readonly<EditorProviderProps>) {
       exitPreview,
       presenceList,
       treePresenceList,
-      hoveredCollaborator,
+      hoveredCollaborator: activeHoveredCollaborator,
       setHoveredCollaborator,
       followedUserId,
       setFollowedUserId,
@@ -1018,7 +1043,7 @@ export function EditorProvider({ children }: Readonly<EditorProviderProps>) {
       exitPreview,
       presenceList,
       treePresenceList,
-      hoveredCollaborator,
+      activeHoveredCollaborator,
       setHoveredCollaborator,
       followedUserId,
       setFollowedUserId,

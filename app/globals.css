@@ -226,43 +226,50 @@
   }
 }
 
-/* Tree connectors */
-.tree-children {
-  .tree-child {
-    position: relative;
+/* React Flow tree theme overrides */
+.react-flow {
+  --xy-background-color: var(--background);
+  --xy-background-pattern-dots-color-default: color-mix(
+    in oklch,
+    var(--muted-foreground) 28%,
+    transparent
+  );
+  --xy-edge-stroke-default: var(--border);
+  --xy-edge-stroke-selected-default: var(--primary);
+  --xy-minimap-background-color: color-mix(
+    in oklch,
+    var(--background) 85%,
+    transparent
+  );
+  --xy-minimap-mask-background-color: color-mix(
+    in oklch,
+    var(--background) 65%,
+    transparent
+  );
+  --xy-minimap-node-background-color: var(--muted);
+  --xy-minimap-node-stroke-color: var(--border);
+  --xy-attribution-background-color-default: transparent;
+}
 
-    /* Horizontal bar: extends half-gap (1rem = gap-8/2) on each side to bridge
-       the flex gaps, then :first-child/:last-child trim to each card's center */
-    &::before {
-      content: "";
-      position: absolute;
-      top: -2rem; /* = gap-8, aligns with the vertical downstroke from parent */
-      left: -1rem; /* bridge left gap half */
-      right: -1rem; /* bridge right gap half */
-      height: 1px;
-      background: color-mix(in oklch, var(--color-border) 60%, transparent);
-    }
+.react-flow .react-flow__minimap {
+  border: 1px solid color-mix(in oklch, var(--border) 60%, transparent);
+  border-radius: var(--radius);
+  backdrop-filter: blur(8px);
+  box-shadow:
+    0 10px 15px -3px rgb(0 0 0 / 0.1),
+    0 4px 6px -4px rgb(0 0 0 / 0.1);
+  overflow: hidden;
+}
 
-    &:first-child::before {
-      left: 50%; /* start from center of first child */
-    }
+.react-flow__attribution {
+  font-size: 10px;
+  color: var(--muted-foreground);
+  opacity: 0.55;
+  padding: 2px 6px;
+}
 
-    &:last-child::before {
-      right: 50%; /* end at center of last child */
-    }
-
-    /* Vertical stroke connecting horizontal bar down to each child */
-    &::after {
-      content: "";
-      position: absolute;
-      top: -2rem;
-      left: 50%;
-      transform: translateX(-50%);
-      width: 1px;
-      height: 2rem;
-      background: color-mix(in oklch, var(--color-border) 60%, transparent);
-    }
-  }
+.react-flow__attribution a {
+  color: inherit;
 }
 
 /* Phase 21: autocomplete ghost text (a ProseMirror widget, never in the doc) */

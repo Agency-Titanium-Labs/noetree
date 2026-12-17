@@ -1,11 +1,15 @@
 "use client";
 
-import { useRef, useCallback } from "react";
+import { useCallback } from "react";
 import { Maximize2, Minimize2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { useEditorContext } from "@/providers/EditorProvider";
 import { useOptionalSidebar } from "@/components/ui/sidebar";
+
+// Persisted outside the component because DesktopPanels unmounts NoteContent
+// (and FocusModeButton) while focus mode is active.
+let savedSidebarOpen: boolean | null = null;
 
 export default function FocusModeButton({
   className,
@@ -13,28 +17,27 @@ export default function FocusModeButton({
   const t = useTranslations("Editor");
   const editorContext = useEditorContext();
   const isFocusMode = editorContext?.isFocusMode ?? false;
-  const toggleFocusMode = editorContext?.toggleFocusMode ?? (() => {});
+  const toggleFocusMode = editorContext?.toggleFocusMode;
 
   const sidebar = useOptionalSidebar();
-  const previousSidebarState = useRef<boolean | null>(null);
 
   const handleClick = useCallback(() => {
     if (sidebar) {
       if (!isFocusMode) {
         // Entering focus mode: remember sidebar state and collapse it
-        previousSidebarState.current = sidebar.open;
+        savedSidebarOpen = sidebar.open;
         if (sidebar.open) {
           sidebar.setOpen(false);
         }
       } else {
         // Exiting focus mode: restore sidebar state if it was open
-        if (previousSidebarState.current) {
+        if (savedSidebarOpen && !sidebar.open) {
           sidebar.setOpen(true);
         }
-        previousSidebarState.current = null;
+        savedSidebarOpen = null;
       }
     }
-    toggleFocusMode();
+    toggleFocusMode?.();
   }, [sidebar, isFocusMode, toggleFocusMode]);
 
   const label = isFocusMode ? t("exitFocusMode") : t("enterFocusMode");

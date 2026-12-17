@@ -298,4 +298,51 @@ describe("CollaboratorsPile", () => {
     expect(badge).toBeInTheDocument();
     expect(badge).toHaveAttribute("title", "Jane Doe est en train d'écrire...");
   });
+
+  it("clears hoveredCollaborator when the hovered collaborator disappears from treePresenceList", () => {
+    mockContext.presenceList = [];
+    mockContext.treePresenceList = [
+      {
+        userId: "user_2",
+        name: "Jane Doe",
+        online: true,
+        data: { activeNoteId: "note123" },
+      },
+    ];
+
+    const { rerender } = render(<CollaboratorsPile noteId="note123" />);
+    fireEvent.mouseEnter(screen.getByText("JD"));
+    expect(mockContext.setHoveredCollaborator).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: "user_2",
+        activeNoteId: "note123",
+      }),
+    );
+
+    mockContext.setHoveredCollaborator.mockClear();
+    mockContext.treePresenceList = [];
+    rerender(<CollaboratorsPile noteId="note123" />);
+
+    expect(mockContext.setHoveredCollaborator).toHaveBeenCalledWith(null);
+  });
+
+  it("clears hoveredCollaborator when CollaboratorsPile unmounts while hovering", () => {
+    mockContext.presenceList = [];
+    mockContext.treePresenceList = [
+      {
+        userId: "user_2",
+        name: "Jane Doe",
+        online: true,
+        data: { activeNoteId: "note123" },
+      },
+    ];
+
+    const { unmount } = render(<CollaboratorsPile noteId="note123" />);
+    fireEvent.mouseEnter(screen.getByText("JD"));
+    mockContext.setHoveredCollaborator.mockClear();
+
+    unmount();
+
+    expect(mockContext.setHoveredCollaborator).toHaveBeenCalledWith(null);
+  });
 });

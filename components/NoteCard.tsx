@@ -1,10 +1,4 @@
-import React, {
-  useState,
-  useRef,
-  useEffect,
-  useCallback,
-  useMemo,
-} from "react";
+import React, { useState, useRef, useEffect, useMemo } from "react";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -32,28 +26,50 @@ import {
   LogOut,
   Users,
   Store,
+  ChevronUp,
+  ChevronLeft,
 } from "lucide-react";
 import { NoteTree, useTreeContext } from "@/providers/TreeProvider";
 import { useEditorContext } from "@/providers/EditorProvider";
 import ConditionChecker from "./helpers/ConditionChecker";
 import { useTranslations } from "next-intl";
 import { canLeaveShare } from "@/lib/purchaseShareUi";
+import { type DropPosition, type TreeOrientation } from "@/lib/treeLayout";
 import ShareDialog from "@/components/ShareDialog";
 import ListingFormDialog from "@/components/ListingFormDialog";
 import CollaboratorsPile from "@/components/CollaboratorsPile";
 
+const DROP_INDICATOR_CLASSES: Record<
+  TreeOrientation,
+  Record<DropPosition, string>
+> = {
+  TB: {
+    before: "-left-3 top-1 bottom-1 w-1",
+    after: "-right-3 top-1 bottom-1 w-1",
+    child: "-bottom-3 left-4 right-4 h-1",
+  },
+  LR: {
+    before: "-top-3 left-1 right-1 h-1",
+    after: "-bottom-3 left-1 right-1 h-1",
+    child: "-right-3 top-3 bottom-3 w-1",
+  },
+};
+
 interface NoteCardProps {
   note: NoteTree;
   isRoot: boolean;
+  orientation?: TreeOrientation;
   isTargetHighlighted?: boolean;
   isPathHighlighted?: boolean;
   highlightColor?: string;
   onAddChild: () => void;
   onDelete: () => void;
-  onRef?: (el: HTMLDivElement | null) => void;
-  handleRef?: (el: HTMLDivElement | null) => void;
-  targetRef?: (el: HTMLDivElement | null) => void;
-  isNestingHovered?: boolean;
+  dropIndicatorPosition?: DropPosition | null;
+  hasChildren?: boolean;
+  isCollapsed?: boolean;
+  hiddenDescendantsCount?: number;
+  onToggleCollapse?: () => void;
+  isBeingDragged?: boolean;
   isDraggingActive?: boolean;
   isContextMenuOpen?: boolean;
   onContextMenuOpenChange?: (open: boolean) => void;
@@ -64,15 +80,18 @@ interface NoteCardProps {
 export function NoteCard({
   note,
   isRoot,
+  orientation = "TB",
   isTargetHighlighted,
   isPathHighlighted,
   highlightColor,
   onAddChild,
   onDelete,
-  onRef,
-  handleRef,
-  targetRef,
-  isNestingHovered,
+  dropIndicatorPosition,
+  hasChildren,
+  isCollapsed,
+  hiddenDescendantsCount = 0,
+  onToggleCollapse,
+  isBeingDragged,
   isDraggingActive,
   isContextMenuOpen: controlledContextMenuOpen,
   onContextMenuOpenChange: setControlledContextMenuOpen,
@@ -80,6 +99,7 @@ export function NoteCard({
   onDropdownOpenChange: setControlledDropdownOpen,
 }: Readonly<NoteCardProps>) {
   const t = useTranslations("NoteCard");
+  const tTree = useTranslations("NotesTree");
   const { onSelectNote, onUpdateNoteTitle, onDuplicateNote, selectedNote } =
     useTreeContext();
   const { getCurrentContent, followedUserId, setFollowedUserId } =
@@ -209,15 +229,6 @@ export function NoteCard({
     t,
   ]);
 
-  const combinedRef = useCallback(
-    (el: HTMLDivElement | null) => {
-      if (handleRef) handleRef(el);
-      if (targetRef) targetRef(el);
-      if (isSelected) onRef?.(el);
-    },
-    [handleRef, targetRef, isSelected, onRef],
-  );
-
   useEffect(() => {
     if (isRenaming) {
       setEditedTitle(note.title);
@@ -243,9 +254,11 @@ export function NoteCard({
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter") {
       e.preventDefault(); // prevent newline in textarea
+      e.stopPropagation();
       handleSaveRename();
     }
     if (e.key === "Escape") {
+      e.stopPropagation();
       setIsRenaming(false);
       setEditedTitle(note.title);
     }
@@ -266,7 +279,6 @@ export function NoteCard({
 
   return (
     <div
-      ref={combinedRef}
       className={cn(
         "relative group/node",
         isTemp && "opacity-60 pointer-events-none animate-pulse",
@@ -278,12 +290,14 @@ export function NoteCard({
         }
       }}
     >
-      <CollaboratorsPile
-        noteId={note._id}
-        size="sm"
-        maxVisible={3}
-        className="absolute -top-2.5 -left-2.5 z-30 pointer-events-auto"
-      />
+      <div className="nodrag nopan">
+        <CollaboratorsPile
+          noteId={note._id}
+          size="sm"
+          maxVisible={3}
+          className="absolute -top-2.5 -left-2.5 z-30 pointer-events-auto"
+        />
+      </div>
       <ContextMenu
         open={!isDraggingActive && isContextMenuOpen}
         onOpenChange={open => {
@@ -303,10 +317,11 @@ export function NoteCard({
                 ? "bg-accent/30 border-primary ring-2 ring-primary/20"
                 : "",
               isTargetHighlighted && "scale-105 z-20",
+              isBeingDragged && "opacity-75 ring-2 ring-primary/40 shadow-xl",
             )}
             style={highlightStyle}
             onClick={() => {
-              if (isRenaming || isTemp) return;
+              if (isRenaming || isTemp || isDraggingActive) return;
               if (followedUserId) {
                 setFollowedUserId(null);
               }
@@ -314,6 +329,7 @@ export function NoteCard({
             }}
             onDoubleClick={() =>
               !isTemp &&
+              !isDraggingActive &&
               (note.canEdit !== undefined
                 ? note.canEdit
                 : note.role !== "view") &&
@@ -335,7 +351,7 @@ export function NoteCard({
                   onKeyDown={handleKeyDown}
                   onBlur={handleSaveRename}
                   onClick={e => e.stopPropagation()}
-                  className="w-full resize-none overflow-hidden bg-transparent text-sm font-semibold text-center border-none outline-none p-0 focus:ring-0 focus:outline-none leading-initial"
+                  className="nodrag nopan nowheel w-full resize-none overflow-hidden bg-transparent text-sm font-semibold text-center border-none outline-none p-0 focus:ring-0 focus:outline-none leading-initial"
                   style={{ fieldSizing: "content" } as React.CSSProperties}
                 />
               </ConditionChecker>
@@ -355,11 +371,17 @@ export function NoteCard({
                 </>
               </ConditionChecker>
 
-              <div className="absolute bottom-1 left-1/2 -translate-x-1/2 flex items-center justify-center gap-1 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+              <div
+                className={cn(
+                  "nodrag nopan absolute bottom-1 left-1/2 -translate-x-1/2 z-10 flex items-center justify-center gap-1 md:opacity-0 md:group-hover:opacity-100 transition-opacity",
+                  isDropdownOpen && "md:opacity-100",
+                )}
+              >
                 {note.role !== "view" && (
                   <Button
                     variant="ghost"
-                    size="icon"
+                    size="icon-sm"
+                    className="nodrag nopan"
                     onClick={e => {
                       e.stopPropagation();
                       onAddChild();
@@ -382,7 +404,8 @@ export function NoteCard({
                   <DropdownMenuTrigger asChild>
                     <Button
                       variant="ghost"
-                      size="icon"
+                      size="icon-sm"
+                      className="nodrag nopan"
                       onClick={e => {
                         e.stopPropagation();
                         e.preventDefault();
@@ -465,8 +488,43 @@ export function NoteCard({
           onOpenChange={setIsListingOpen}
         />
       )}
-      {isNestingHovered && (
-        <div className="absolute -bottom-3 left-4 right-4 h-1 bg-primary rounded-full shadow-[0_0_8px_var(--color-primary)] z-30 pointer-events-none" />
+      {hasChildren && onToggleCollapse && (
+        <button
+          type="button"
+          onClick={e => {
+            e.stopPropagation();
+            onToggleCollapse();
+          }}
+          title={isCollapsed ? tTree("expandBranch") : tTree("collapseBranch")}
+          aria-label={
+            isCollapsed ? tTree("expandBranch") : tTree("collapseBranch")
+          }
+          className={cn(
+            "nodrag nopan absolute z-30 flex items-center justify-center rounded-full border shadow-sm transition-all cursor-pointer",
+            orientation === "TB"
+              ? "-bottom-4 left-1/2 -translate-x-1/2"
+              : "-right-4 top-1/2 -translate-y-1/2",
+            isCollapsed
+              ? "h-5 min-w-5 px-1.5 text-[10px] font-semibold bg-primary text-primary-foreground border-primary hover:bg-primary/90"
+              : "h-5 w-5 bg-background/95 text-muted-foreground border-border hover:text-foreground hover:bg-accent md:opacity-0 md:group-hover/node:opacity-100",
+          )}
+        >
+          {isCollapsed ? (
+            `+${hiddenDescendantsCount}`
+          ) : orientation === "TB" ? (
+            <ChevronUp className="h-3 w-3" />
+          ) : (
+            <ChevronLeft className="h-3 w-3" />
+          )}
+        </button>
+      )}
+      {dropIndicatorPosition && (
+        <div
+          className={cn(
+            "absolute bg-primary rounded-full shadow-[0_0_8px_var(--color-primary)] z-30 pointer-events-none",
+            DROP_INDICATOR_CLASSES[orientation][dropIndicatorPosition],
+          )}
+        />
       )}
     </div>
   );
