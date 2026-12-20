@@ -85,6 +85,10 @@ function mapUploadConvexError(err: unknown): Response {
   if (code === "BAD_REQUEST") {
     return Response.json({ error: "BAD_REQUEST" }, { status: 400 });
   }
+  console.error(
+    "[api/files] Unexpected Convex error:",
+    err instanceof Error ? err.message : err,
+  );
   return Response.json({ error: "UPLOAD_FAILED" }, { status: 500 });
 }
 
