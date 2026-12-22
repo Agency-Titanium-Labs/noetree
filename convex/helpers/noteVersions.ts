@@ -167,10 +167,6 @@ export async function writeNoteContent(
         ...extra,
         updated_at: new Date().toISOString(),
       });
-    } else {
-      await ctx.db.patch("notes", note._id, {
-        updated_at: new Date().toISOString(),
-      });
     }
     return;
   }
