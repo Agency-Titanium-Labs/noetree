@@ -19,6 +19,7 @@ import {
   TerminalSquare,
   Link,
   Image,
+  Paperclip,
   CornerDownRight,
   Undo,
   Redo,
@@ -218,11 +219,27 @@ export const slashCommandItems: SlashCommandItem[] = [
     icon: Image,
     searchTerms: ["image", "img", "photo", "picture"],
     action: editor => {
-      const url =
-        typeof window !== "undefined" ? window.prompt("Image URL") : null;
-      if (url) {
-        editor.chain().focus().setImage({ src: url, alt: "Image" }).run();
-      }
+      editor.chain().focus().setMediaUploadNode({ kind: "image" }).run();
+    },
+  },
+  {
+    id: "file",
+    category: "media",
+    titleKey: "file",
+    descriptionKey: "fileDesc",
+    icon: Paperclip,
+    searchTerms: [
+      "file",
+      "fichier",
+      "attachment",
+      "pdf",
+      "document",
+      "upload",
+      "piece jointe",
+      "pièce jointe",
+    ],
+    action: editor => {
+      editor.chain().focus().setMediaUploadNode({ kind: "file" }).run();
     },
   },
   {

@@ -1,7 +1,12 @@
 "use client";
 
 import { Button } from "../ui/button";
-import { Link as LinkIcon, Image as ImageIcon, Check } from "lucide-react";
+import {
+  Link as LinkIcon,
+  Image as ImageIcon,
+  Paperclip,
+  Check,
+} from "lucide-react";
 import AiActionsMenu from "./AiActionsMenu";
 import { toast } from "sonner";
 import { ACTIONS, type ActionKey } from "@/convex/helpers/creditCatalog";
@@ -18,6 +23,8 @@ import HeadingDropdown from "./HeadingDropdown";
 import ListDropdown from "./ListDropdown";
 import MoreDropdown from "./MoreDropdown";
 import { ButtonGroup } from "../ui/button-group";
+import { Separator } from "../ui/separator";
+import ImageActionsMenu, { isImageNodeSelected } from "./ImageActionsMenu";
 import { formattingItems, historyItems } from "./toolbarItems";
 import {
   Dialog,
@@ -56,11 +63,8 @@ export default function EditorToolbar({
   const tCredits = useTranslations("AiCredits");
   const { editor, previewVersion } = useEditorContext();
   const [linkDialogOpen, setLinkDialogOpen] = useState(false);
-  const [imageDialogOpen, setImageDialogOpen] = useState(false);
   const [linkUrl, setLinkUrl] = useState("");
   const [linkText, setLinkText] = useState("");
-  const [imageUrl, setImageUrl] = useState("");
-  const [imageAlt, setImageAlt] = useState("");
   const [creditsDialogOpen, setCreditsDialogOpen] = useState(false);
   const [upsellAction, setUpsellAction] = useState<ActionKey | null>(null);
 
@@ -108,6 +112,8 @@ export default function EditorToolbar({
   };
 
   if (!editor || !editor.isEditable || Boolean(previewVersion)) return null;
+
+  const isImageSelected = isImageNodeSelected(editor);
 
   const openLinkDialog = () => {
     if (!editor) return;
@@ -160,27 +166,6 @@ export default function EditorToolbar({
     setLinkDialogOpen(false);
   };
 
-  const openImageDialog = () => {
-    setImageUrl("");
-    setImageAlt("");
-    setImageDialogOpen(true);
-  };
-
-  const insertImage = () => {
-    if (!editor || !imageUrl) return;
-
-    editor
-      .chain()
-      .focus()
-      .setImage({
-        src: imageUrl,
-        alt: imageAlt || "Image",
-      })
-      .run();
-
-    setImageDialogOpen(false);
-  };
-
   return (
     <TooltipProvider delayDuration={1000}>
       <div
@@ -208,9 +193,26 @@ export default function EditorToolbar({
             icon={<LinkIcon />}
           />
           <ToolbarButton
-            onClick={openImageDialog}
+            onClick={() =>
+              editor.chain().focus().setMediaUploadNode({ kind: "image" }).run()
+            }
+            active={
+              editor?.isActive("mediaUpload", { kind: "image" }) ||
+              editor?.isActive("image")
+            }
             tooltip={t("tooltips.image")}
             icon={<ImageIcon />}
+          />
+          <ToolbarButton
+            onClick={() =>
+              editor.chain().focus().setMediaUploadNode({ kind: "file" }).run()
+            }
+            active={
+              editor?.isActive("mediaUpload", { kind: "file" }) ||
+              editor?.isActive("fileAttachment")
+            }
+            tooltip={t("tooltips.file")}
+            icon={<Paperclip />}
           />
         </ButtonGroup>
 
@@ -228,6 +230,13 @@ export default function EditorToolbar({
 
         {/* Phase 21: Premium ghost-text autocomplete toggle */}
         <AutocompleteToggle />
+
+        {isImageSelected && (
+          <>
+            <Separator orientation="vertical" />
+            <ImageActionsMenu editor={editor} variant="toolbar" />
+          </>
+        )}
 
         {/* Link Dialog */}
         <Dialog open={linkDialogOpen} onOpenChange={setLinkDialogOpen}>
@@ -267,49 +276,6 @@ export default function EditorToolbar({
               <Button type="button" onClick={insertLink} className="gap-1">
                 <Check />
                 {t("dialogs.insertLink")}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-
-        {/* Image Dialog */}
-        <Dialog open={imageDialogOpen} onOpenChange={setImageDialogOpen}>
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle>{t("dialogs.imageTitle")}</DialogTitle>
-              <DialogDescription>{t("dialogs.imageDesc")}</DialogDescription>
-            </DialogHeader>
-            <div className="grid gap-4 py-2">
-              <div className="grid gap-2">
-                <Label htmlFor="imageUrl">{t("dialogs.imageUrl")}</Label>
-                <Input
-                  id="imageUrl"
-                  placeholder="https://example.com/image.jpg"
-                  value={imageUrl}
-                  onChange={e => setImageUrl(e.target.value)}
-                />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="imageAlt">{t("dialogs.imageAlt")}</Label>
-                <Input
-                  id="imageAlt"
-                  placeholder={t("dialogs.imageAltPlaceholder")}
-                  value={imageAlt}
-                  onChange={e => setImageAlt(e.target.value)}
-                />
-              </div>
-            </div>
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setImageDialogOpen(false)}
-              >
-                {t("dialogs.cancel")}
-              </Button>
-              <Button type="button" onClick={insertImage} className="gap-1">
-                <Check />
-                {t("dialogs.insertImage")}
               </Button>
             </DialogFooter>
           </DialogContent>

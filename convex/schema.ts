@@ -647,4 +647,29 @@ export default defineSchema({
     .index("by_noteA", ["noteA"])
     .index("by_noteB", ["noteB"])
     .index("by_noteA_and_noteB", ["noteA", "noteB"]),
+
+  attachments: defineTable({
+    ownerId: v.id("users"),
+    noteId: v.id("notes"),
+    storagePath: v.string(),
+    filename: v.string(),
+    mimeType: v.string(),
+    size: v.number(),
+    kind: v.union(v.literal("image"), v.literal("file")),
+    status: v.union(v.literal("pending"), v.literal("ready")),
+    createdAt: v.number(),
+    confirmedAt: v.optional(v.number()),
+  })
+    .index("by_ownerId", ["ownerId"])
+    .index("by_noteId", ["noteId"])
+    .index("by_status_and_createdAt", ["status", "createdAt"]),
+
+  noteAttachments: defineTable({
+    noteId: v.id("notes"),
+    attachmentId: v.id("attachments"),
+    createdAt: v.number(),
+  })
+    .index("by_noteId", ["noteId"])
+    .index("by_attachmentId", ["attachmentId"])
+    .index("by_noteId_and_attachmentId", ["noteId", "attachmentId"]),
 });

@@ -71,4 +71,12 @@ export async function cleanupDeletedNote(
   await deleteVersionsForNote(ctx, noteId);
   // Phase 22 (LINK-04): embedding, links in both directions, suggestions.
   await deleteLinkDataForNote(ctx, noteId);
+  // Detach note->attachment links only; keep attachment rows for copies/versions.
+  const attLinks = await ctx.db
+    .query("noteAttachments")
+    .withIndex("by_noteId", q => q.eq("noteId", noteId))
+    .take(200);
+  for (const link of attLinks) {
+    await ctx.db.delete("noteAttachments", link._id);
+  }
 }

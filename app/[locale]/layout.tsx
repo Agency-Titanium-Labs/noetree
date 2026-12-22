@@ -30,6 +30,9 @@ export async function generateMetadata({
     appleWebApp: {
       title: "NoeTree",
     },
+    other: {
+      "darkreader-lock": "true",
+    },
   };
 }
 
