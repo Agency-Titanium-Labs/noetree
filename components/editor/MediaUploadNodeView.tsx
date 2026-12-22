@@ -409,7 +409,7 @@ export default function MediaUploadNodeView({
 
   return (
     <NodeViewWrapper
-      className="media-node-wrapper my-4"
+      className="media-node-wrapper my-4 select-none"
       contentEditable={false}
       data-drag-handle=""
     >

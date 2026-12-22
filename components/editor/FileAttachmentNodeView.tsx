@@ -90,7 +90,7 @@ export default function FileAttachmentNodeView({
 
   return (
     <NodeViewWrapper
-      className="media-node-wrapper my-3"
+      className="media-node-wrapper my-3 select-none"
       contentEditable={false}
       data-drag-handle=""
     >
