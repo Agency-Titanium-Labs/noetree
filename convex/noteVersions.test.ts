@@ -355,15 +355,18 @@ describe("capture", () => {
     expect(versions[1].authorId).toBe(owner.userId);
   });
 
-  test("identical content creates no version", async () => {
+  test("identical content creates no version and skips no-op patch", async () => {
     const t = convexTest(schema, modules);
     const owner = await seedUser(t, "own");
     const noteId = await seedNote(t, owner.userId, { content: C0 });
+    const before = await t.run(async ctx => ctx.db.get("notes", noteId));
     await t.withIdentity(owner.identity).mutation(api.notes.updateNoteContent, {
       id: noteId,
       content: C0,
     });
+    const after = await t.run(async ctx => ctx.db.get("notes", noteId));
     expect(await versionsOf(t, noteId)).toHaveLength(0);
+    expect(after?.updated_at).toBe(before?.updated_at);
   });
 
   test("empty prior content is skipped", async () => {

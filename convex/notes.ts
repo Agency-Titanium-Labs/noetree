@@ -306,13 +306,12 @@ export const getTreesByMe = query({
       return [];
     }
 
-    //step 3 - get all top parent notes owned by me
-    const ownedRootNotes = await ctx.db
+    //step 3 - fetch all notes owned by me once and derive roots in memory
+    const ownedNotes = await ctx.db
       .query("notes")
-      .withIndex("by_owner", q =>
-        q.eq("owner", user._id).eq("parentNote", undefined),
-      )
+      .withIndex("by_owner", q => q.eq("owner", user._id))
       .collect();
+    const ownedRootNotes = ownedNotes.filter(n => n.parentNote === undefined);
 
     // get notes shared with me by userId
     const userShares = await ctx.db
@@ -351,9 +350,15 @@ export const getTreesByMe = query({
     }
 
     const sharedNotes: SharedNote[] = [];
+    const loadedSharedEntries: Array<{
+      share: Doc<"shares">;
+      isPurchased: boolean;
+      sharedNote: Doc<"notes">;
+    }> = [];
     for (const { share, isPurchased } of sharedEntries.values()) {
       const sharedNote = await ctx.db.get("notes", share.noteId);
       if (sharedNote) {
+        loadedSharedEntries.push({ share, isPurchased, sharedNote });
         sharedNotes.push({
           ...sharedNote,
           shareId: share._id,
@@ -383,12 +388,6 @@ export const getTreesByMe = query({
       return indexA - indexB;
     });
 
-    // Fetch all accessible notes to compute total nested notes count recursively
-    const ownedNotes = await ctx.db
-      .query("notes")
-      .withIndex("by_owner", q => q.eq("owner", user._id))
-      .collect();
-
     const sharedNotesDescendants: SharedNote[] = [];
     const collectDescendants = async (
       noteId: Id<"notes">,
@@ -410,21 +409,18 @@ export const getTreesByMe = query({
       }
     };
 
-    for (const { share, isPurchased } of sharedEntries.values()) {
-      const sharedNote = await ctx.db.get("notes", share.noteId);
-      if (sharedNote) {
-        if (!sharedNotesDescendants.some(n => n._id === sharedNote._id)) {
-          sharedNotesDescendants.push({
-            ...sharedNote,
-            shareId: share._id,
-            isShared: true,
-            isPurchased,
-          });
-        }
-        // D-02/D-21: a scope "note" share never exposes descendants.
-        if (share.scope === "note") continue;
-        await collectDescendants(sharedNote._id, share._id, isPurchased);
+    for (const { share, isPurchased, sharedNote } of loadedSharedEntries) {
+      if (!sharedNotesDescendants.some(n => n._id === sharedNote._id)) {
+        sharedNotesDescendants.push({
+          ...sharedNote,
+          shareId: share._id,
+          isShared: true,
+          isPurchased,
+        });
       }
+      // D-02/D-21: a scope "note" share never exposes descendants.
+      if (share.scope === "note") continue;
+      await collectDescendants(sharedNote._id, share._id, isPurchased);
     }
 
     const allNotes: SharedNote[] = [...ownedNotes];

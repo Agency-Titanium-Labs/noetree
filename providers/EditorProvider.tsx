@@ -220,7 +220,7 @@ export function EditorProvider({ children }: Readonly<EditorProviderProps>) {
         });
       }
     },
-    snapshotDebounceMs: 100,
+    snapshotDebounceMs: 4000,
   });
 
   const initialContent: Content = sync.initialContent
@@ -587,7 +587,7 @@ export function EditorProvider({ children }: Readonly<EditorProviderProps>) {
     [selectedNote, onUpdateNoteContent],
   );
 
-  const debouncedSave = useDebouncedCallback(saveContent, 1000);
+  const debouncedSave = useDebouncedCallback(saveContent, 4000);
   const debouncedSaveRef = useRef(debouncedSave);
   debouncedSaveRef.current = debouncedSave;
 
