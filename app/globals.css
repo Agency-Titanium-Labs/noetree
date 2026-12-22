@@ -413,6 +413,10 @@ div:has(> .tiptap) {
     caret-color: transparent;
   }
 
+  .ProseMirror-gapcursor::after {
+    border-top-color: var(--foreground);
+  }
+
   /* Placeholder */
   p.is-editor-empty:first-child::before {
     color: var(--color-muted-foreground);
